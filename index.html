@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FrameAI — Prompt to Video</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --bg: #07070f;
+  --surface: #0f0f1e;
+  --surface2: #16162a;
+  --border: rgba(255,255,255,0.07);
+  --accent: #6c5ce7;
+  --accent2: #00cec9;
+  --accent3: #fd79a8;
+  --text: #f0f0fa;
+  --muted: rgba(240,240,250,0.45);
+  --font-display: 'Syne', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── NOISE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.4;
+}
+
+/* ── NAV ── */
+nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  padding: 1.25rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  background: rgba(7,7,15,0.85);
+  backdrop-filter: blur(20px);
+}
+.logo {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  background: linear-gradient(135deg, #a29bfe, #fd79a8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.nav-badge {
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  letter-spacing: 0.05em;
+}
+
+/* ── HERO ── */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 7rem 1.5rem 4rem;
+  text-align: center;
+  position: relative;
+}
+
+.hero-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+}
+.orb1 { width: 500px; height: 500px; background: rgba(108,92,231,0.18); top: 10%; left: -10%; }
+.orb2 { width: 400px; height: 400px; background: rgba(253,121,168,0.12); top: 20%; right: -5%; }
+.orb3 { width: 300px; height: 300px; background: rgba(0,206,201,0.1); bottom: 10%; left: 30%; }
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent2);
+  border: 1px solid rgba(0,206,201,0.25);
+  padding: 5px 14px;
+  border-radius: 20px;
+  margin-bottom: 1.5rem;
+  animation: fadeUp 0.6s ease both;
+}
+.eyebrow::before { content: ''; width: 6px; height: 6px; background: var(--accent2); border-radius: 50%; animation: pulse 2s ease infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+
+h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 7vw, 5.5rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  max-width: 820px;
+  margin-bottom: 1.25rem;
+  animation: fadeUp 0.7s ease 0.1s both;
+}
+h1 em {
+  font-style: normal;
+  background: linear-gradient(135deg, #a29bfe 0%, #fd79a8 50%, #fab1d3 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero-sub {
+  font-size: 1.1rem;
+  color: var(--muted);
+  max-width: 520px;
+  font-weight: 300;
+  margin-bottom: 3rem;
+  animation: fadeUp 0.7s ease 0.2s both;
+}
+
+/* ── INPUT ZONE ── */
+.input-zone {
+  width: 100%;
+  max-width: 680px;
+  animation: fadeUp 0.7s ease 0.3s both;
+}
+
+.input-wrap {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 16px;
+  padding: 1.25rem;
+  transition: border-color 0.25s;
+}
+.input-wrap:focus-within { border-color: rgba(108,92,231,0.5); box-shadow: 0 0 0 4px rgba(108,92,231,0.08); }
+
+textarea {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 300;
+  line-height: 1.7;
+  resize: none;
+  min-height: 80px;
+}
+textarea::placeholder { color: rgba(255,255,255,0.2); }
+
+.input-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.char-count { font-size: 12px; color: var(--muted); }
+
+.examples {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+  justify-content: center;
+}
+.example-chip {
+  font-size: 12px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.2s;
+  background: transparent;
+  font-family: var(--font-body);
+}
+.example-chip:hover { border-color: rgba(162,155,254,0.4); color: #a29bfe; background: rgba(108,92,231,0.08); }
+
+/* ── BUTTON ── */
+.btn-generate {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 22px;
+  background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+  border: none;
+  border-radius: 10px;
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+  white-space: nowrap;
+}
+.btn-generate:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(108,92,231,0.35); }
+.btn-generate:active { transform: translateY(0); }
+.btn-generate:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-generate svg { width: 16px; height: 16px; }
+
+/* ── STAGE ── */
+.stage-section {
+  padding: 0 1.5rem 6rem;
+  max-width: 1100px;
+  margin: 0 auto;
+  display: none;
+}
+.stage-section.visible { display: block; }
+
+.stage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+.stage-title {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.btn-replay {
+  font-size: 13px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-family: var(--font-body);
+  transition: all 0.2s;
+}
+.btn-replay:hover { border-color: rgba(255,255,255,0.2); color: var(--text); }
+
+/* ── CANVAS ── */
+#stage {
+  width: 100%;
+  aspect-ratio: 16/9;
+  border-radius: 16px;
+  overflow: hidden;
+  position: relative;
+  background: #0a0a14;
+  border: 1px solid var(--border);
+  box-shadow: 0 40px 100px rgba(0,0,0,0.6);
+}
+
+/* ── SCENE SLIDES ── */
+.scene-slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.scene-slide.active { pointer-events: auto; }
+
+/* Animation styles */
+.scene-slide.anim-fadeSlide { transition: opacity 0.8s ease, transform 0.8s ease; transform: translateY(20px); }
+.scene-slide.anim-fadeSlide.active { opacity: 1; transform: translateY(0); }
+
+.scene-slide.anim-zoom { transition: opacity 0.8s ease, transform 1.2s ease; transform: scale(1.08); }
+.scene-slide.anim-zoom.active { opacity: 1; transform: scale(1); }
+
+.scene-slide.anim-typewriter { transition: opacity 0.3s ease; }
+.scene-slide.anim-typewriter.active { opacity: 1; }
+
+.scene-slide.anim-glitch { transition: opacity 0.2s; }
+.scene-slide.anim-glitch.active { opacity: 1; animation: glitchIn 0.5s ease; }
+@keyframes glitchIn {
+  0% { clip-path: inset(40% 0 50% 0); transform: translate(-4px,0); }
+  20% { clip-path: inset(10% 0 80% 0); transform: translate(4px,0); }
+  40% { clip-path: inset(70% 0 10% 0); transform: translate(-2px,0); }
+  60% { clip-path: inset(30% 0 40% 0); transform: translate(2px,0); }
+  80% { clip-path: inset(60% 0 20% 0); transform: translate(0,0); }
+  100% { clip-path: none; transform: translate(0,0); }
+}
+
+.scene-slide.anim-particles { transition: opacity 0.6s ease; }
+.scene-slide.anim-particles.active { opacity: 1; }
+
+.scene-slide.anim-wave { transition: opacity 0.8s ease; }
+.scene-slide.anim-wave.active { opacity: 1; }
+
+/* Scene content */
+.scene-badge {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 4px 12px;
+  border-radius: 20px;
+  border: 1px solid;
+  margin-bottom: 1.5rem;
+  font-family: var(--font-body);
+  font-weight: 500;
+}
+.scene-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.4rem, 4vw, 2.8rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin-bottom: 1rem;
+}
+.scene-desc {
+  font-size: clamp(0.8rem, 1.8vw, 1rem);
+  font-weight: 300;
+  line-height: 1.7;
+  max-width: 520px;
+  opacity: 0.75;
+}
+.scene-num {
+  position: absolute;
+  bottom: 1.25rem;
+  right: 1.5rem;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  opacity: 0.3;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Typewriter cursor */
+.cursor-blink { animation: blink 1s step-end infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+/* BG effects per mood */
+.mood-epic .bg-effect { background: radial-gradient(ellipse at center, rgba(108,92,231,0.25) 0%, transparent 70%); }
+.mood-calm .bg-effect { background: radial-gradient(ellipse at center, rgba(0,206,201,0.15) 0%, transparent 70%); }
+.mood-dark .bg-effect { background: radial-gradient(ellipse at 30% 70%, rgba(30,10,40,0.8) 0%, transparent 80%); }
+.mood-bright .bg-effect { background: radial-gradient(ellipse at center, rgba(253,203,110,0.2) 0%, transparent 70%); }
+.mood-mysterious .bg-effect { background: radial-gradient(ellipse at 70% 30%, rgba(108,92,231,0.2) 0%, transparent 60%), radial-gradient(ellipse at 30% 70%, rgba(253,121,168,0.1) 0%, transparent 60%); }
+.mood-dreamy .bg-effect { background: radial-gradient(ellipse at 50% 30%, rgba(162,155,254,0.2) 0%, transparent 70%); }
+
+.bg-effect {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+.scene-content { position: relative; z-index: 2; }
+
+/* Scan lines for glitch */
+.anim-glitch .bg-effect::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px);
+  pointer-events: none;
+}
+
+/* Particles canvas */
+.particles-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Wave bars */
+.wave-bars {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 80px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  z-index: 1;
+  padding: 0 1rem;
+}
+.wave-bar {
+  flex: 1;
+  max-width: 8px;
+  border-radius: 3px 3px 0 0;
+  animation: waveAnim ease-in-out infinite alternate;
+}
+@keyframes waveAnim { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
+
+/* ── PROGRESS ── */
+.progress-track {
+  width: 100%;
+  height: 2px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 1px;
+  margin-top: 1rem;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #6c5ce7, #fd79a8);
+  border-radius: 1px;
+  transition: width 0.5s ease;
+}
+
+/* ── CONTROLS ── */
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1rem;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.ctrl-btn {
+  padding: 8px 18px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.ctrl-btn:hover:not(:disabled) { border-color: rgba(255,255,255,0.2); background: var(--surface2); }
+.ctrl-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.scene-dots { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.15);
+  cursor: pointer;
+  transition: all 0.25s;
+  border: none;
+}
+.dot.active { background: #a29bfe; transform: scale(1.5); }
+.dot:hover:not(.active) { background: rgba(255,255,255,0.35); }
+
+.autoplay-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.toggle {
+  width: 32px; height: 18px;
+  background: var(--surface2);
+  border-radius: 9px;
+  position: relative;
+  border: 1px solid var(--border);
+  transition: background 0.2s;
+  cursor: pointer;
+}
+.toggle.on { background: #6c5ce7; border-color: #6c5ce7; }
+.toggle::after {
+  content: '';
+  position: absolute;
+  width: 12px; height: 12px;
+  background: #fff;
+  border-radius: 50%;
+  top: 2px; left: 2px;
+  transition: transform 0.2s;
+}
+.toggle.on::after { transform: translateX(14px); }
+
+/* ── SCENE STRIP ── */
+.scene-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 1rem 0 0.5rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface2) transparent;
+}
+.strip-card {
+  flex: 0 0 120px;
+  height: 68px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 8px;
+  line-height: 1.3;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+.strip-card:hover { border-color: rgba(255,255,255,0.2); transform: translateY(-2px); }
+.strip-card.active { border-color: #a29bfe; box-shadow: 0 0 0 2px rgba(162,155,254,0.2); }
+.strip-num {
+  position: absolute;
+  top: 4px; left: 6px;
+  font-size: 9px;
+  opacity: 0.4;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── LOADING ── */
+#loading-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(7,7,15,0.92);
+  backdrop-filter: blur(12px);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+#loading-overlay.visible { display: flex; }
+.loader-ring {
+  width: 60px; height: 60px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  border-top-color: #a29bfe;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loader-text {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--muted);
+  animation: loadPulse 1.5s ease infinite;
+}
+@keyframes loadPulse { 0%,100%{opacity:0.5} 50%{opacity:1} }
+
+/* ── TOAST ── */
+#toast {
+  position: fixed;
+  bottom: 2rem; left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-size: 13px;
+  color: var(--text);
+  opacity: 0;
+  transition: all 0.3s;
+  pointer-events: none;
+  z-index: 300;
+  white-space: nowrap;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── FEATURES SECTION ── */
+.features {
+  padding: 5rem 1.5rem;
+  max-width: 1000px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.25rem;
+}
+.feature-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.5rem;
+  transition: transform 0.2s, border-color 0.2s;
+}
+.feature-card:hover { transform: translateY(-3px); border-color: rgba(255,255,255,0.12); }
+.feature-icon { font-size: 1.5rem; margin-bottom: 0.75rem; }
+.feature-title { font-family: var(--font-display); font-size: 0.95rem; font-weight: 700; margin-bottom: 0.4rem; }
+.feature-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
+
+/* ── FOOTER ── */
+footer {
+  text-align: center;
+  padding: 2rem;
+  font-size: 12px;
+  color: rgba(255,255,255,0.15);
+  border-top: 1px solid var(--border);
+}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 600px) {
+  .hero { padding: 6rem 1rem 3rem; }
+  .stage-section { padding: 0 1rem 4rem; }
+  .scene-slide { padding: 1.5rem 1rem; }
+  .controls { gap: 0.5rem; }
+  h1 { font-size: 2.2rem; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">FrameAI</div>
+  <div class="nav-badge">Free · No signup</div>
+</nav>
+
+<!-- Loading overlay -->
+<div id="loading-overlay">
+  <div class="loader-ring"></div>
+  <div class="loader-text" id="loading-text">Generating scenes…</div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-orb orb1"></div>
+  <div class="hero-orb orb2"></div>
+  <div class="hero-orb orb3"></div>
+
+  <div class="eyebrow">AI-Powered Video Generator</div>
+
+  <h1>Turn any idea into a <em>cinematic video</em></h1>
+  <p class="hero-sub">Type a prompt, get 6 animated scenes with vivid visuals, dynamic text effects, and cinematic storytelling. No export needed.</p>
+
+  <div class="input-zone">
+    <div class="input-wrap">
+      <textarea id="promptInput" rows="3" placeholder="Describe your video idea… e.g. A lone astronaut discovers an ancient alien city on Mars" maxlength="500"></textarea>
+      <div class="input-footer">
+        <span class="char-count" id="charCount">0 / 500</span>
+        <button class="btn-generate" id="generateBtn" onclick="handleGenerate()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Generate Video
+        </button>
+      </div>
+    </div>
+    <div class="examples">
+      <button class="example-chip" onclick="fillExample(this)">🚀 Space odyssey</button>
+      <button class="example-chip" onclick="fillExample(this)">🌊 Ocean documentary</button>
+      <button class="example-chip" onclick="fillExample(this)">🏙️ Futuristic city at night</button>
+      <button class="example-chip" onclick="fillExample(this)">🌿 Forest spirits awakening</button>
+      <button class="example-chip" onclick="fillExample(this)">⚡ Superhero origin story</button>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features" id="features">
+  <div class="feature-card">
+    <div class="feature-icon">✦</div>
+    <div class="feature-title">6 animation styles</div>
+    <div class="feature-desc">Fade slide, zoom, glitch, typewriter, particles, and wave — each scene gets its own effect.</div>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon">◈</div>
+    <div class="feature-title">AI-crafted scenes</div>
+    <div class="feature-desc">Claude generates cinematic titles, vivid descriptions, and mood palettes per scene.</div>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon">◉</div>
+    <div class="feature-title">6 mood themes</div>
+    <div class="feature-desc">Epic, calm, dark, bright, mysterious, dreamy — backgrounds adapt to each scene's mood.</div>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon">⬡</div>
+    <div class="feature-title">Free forever</div>
+    <div class="feature-desc">No account, no watermarks, no export limits. Runs entirely in your browser.</div>
+  </div>
+</section>
+
+<!-- STAGE -->
+<section class="stage-section" id="stageSection">
+  <div class="stage-header">
+    <div class="stage-title" id="stageLabel">Your video</div>
+    <button class="btn-replay" onclick="replayVideo()">↺ Replay</button>
+  </div>
+
+  <div id="stage"></div>
+
+  <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+
+  <div class="controls">
+    <button class="ctrl-btn" id="prevBtn" onclick="prevScene()" disabled>← Prev</button>
+    <div class="scene-dots" id="sceneDots"></div>
+    <button class="ctrl-btn" id="nextBtn" onclick="nextScene()" disabled>Next →</button>
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:0.75rem;">
+    <label class="autoplay-label">
+      <div class="toggle on" id="autoToggle" onclick="toggleAuto()"></div>
+      Autoplay
+    </label>
+    <span style="font-size:12px;color:var(--muted)" id="sceneInfo"></span>
+  </div>
+
+  <div class="scene-strip" id="sceneStrip"></div>
+</section>
+
+<footer>Built with FrameAI · Powered by Claude AI · Free to use</footer>
+
+<script>
+const EXAMPLE_PROMPTS = {
+  '🚀 Space odyssey': 'A lone astronaut drifts through deep space and discovers a mysterious ancient alien civilization hidden inside a dying star',
+  '🌊 Ocean documentary': 'A deep sea exploration revealing bioluminescent creatures, hidden underwater mountains, and the secrets of the ocean abyss',
+  '🏙️ Futuristic city at night': 'A sprawling cyberpunk megacity at night with flying vehicles, holographic advertisements, and androids living among humans',
+  '🌿 Forest spirits awakening': 'Ancient forest spirits awaken after a thousand years of slumber as the last tree in a dying forest blooms one final time',
+  '⚡ Superhero origin story': 'An ordinary librarian accidentally absorbs the knowledge of every book ever written and becomes the world\'s most powerful mind',
+};
+
+const PALETTES = [
+  { bg: '#07060f', title: '#c8bfff', desc: '#9890cc', badge: 'rgba(108,92,231,0.2)', badgeBorder: 'rgba(108,92,231,0.4)' },
+  { bg: '#060f0a', title: '#9fe8cb', desc: '#6aaa90', badge: 'rgba(0,206,201,0.15)', badgeBorder: 'rgba(0,206,201,0.4)' },
+  { bg: '#0f0606', title: '#ffb8a0', desc: '#cc8870', badge: 'rgba(253,121,168,0.15)', badgeBorder: 'rgba(253,121,168,0.4)' },
+  { bg: '#06080f', title: '#a8c8ff', desc: '#7098cc', badge: 'rgba(55,138,221,0.15)', badgeBorder: 'rgba(55,138,221,0.4)' },
+  { bg: '#0a0608', title: '#ffd6a0', desc: '#ccaa70', badge: 'rgba(186,117,23,0.15)', badgeBorder: 'rgba(186,117,23,0.4)' },
+  { bg: '#0a060f', title: '#f0b0d8', desc: '#cc88aa', badge: 'rgba(212,83,126,0.15)', badgeBorder: 'rgba(212,83,126,0.4)' },
+  { bg: '#040404', title: '#d0d0d0', desc: '#888888', badge: 'rgba(255,255,255,0.08)', badgeBorder: 'rgba(255,255,255,0.2)' },
+];
+
+const MOOD_COLORS = {
+  epic: '#a29bfe', calm: '#00cec9', dark: '#fd79a8',
+  bright: '#fdcb6e', mysterious: '#e17055', dreamy: '#fab1d3'
+};
+
+let scenes = [];
+let currentScene = -1;
+let autoTimer = null;
+let autoplay = true;
+const SCENE_DURATION = 5000;
+
+// Textarea counter
+document.getElementById('promptInput').addEventListener('input', function() {
+  document.getElementById('charCount').textContent = this.value.length + ' / 500';
+});
+
+function fillExample(btn) {
+  const key = btn.textContent.trim();
+  document.getElementById('promptInput').value = EXAMPLE_PROMPTS[key] || '';
+  document.getElementById('charCount').textContent = (EXAMPLE_PROMPTS[key] || '').length + ' / 500';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function setLoading(on, msg='Generating scenes…') {
+  const ol = document.getElementById('loading-overlay');
+  document.getElementById('loading-text').textContent = msg;
+  ol.classList.toggle('visible', on);
+}
+
+const LOADING_MSGS = ['Crafting your story…', 'Building cinematic scenes…', 'Selecting moods & palettes…', 'Finalizing your video…'];
+let msgIdx = 0, msgTimer = null;
+
+function startLoadingCycle() {
+  msgIdx = 0;
+  setLoading(true, LOADING_MSGS[0]);
+  msgTimer = setInterval(() => {
+    msgIdx = (msgIdx + 1) % LOADING_MSGS.length;
+    document.getElementById('loading-text').textContent = LOADING_MSGS[msgIdx];
+  }, 1500);
+}
+function stopLoading() { clearInterval(msgTimer); setLoading(false); }
+
+async function handleGenerate() {
+  const prompt = document.getElementById('promptInput').value.trim();
+  if (!prompt || prompt.length < 5) { showToast('Please enter a longer prompt'); return; }
+
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = true;
+  startLoadingCycle();
+
+  try {
+    // Try backend API first, fallback to direct (for local dev)
+    let data;
+    try {
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt })
+      });
+      data = await res.json();
+    } catch {
+      // Fallback: direct Anthropic call (for demo / local testing with key in env)
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1200,
+          system: `You are a cinematic video scene generator. Given a user prompt, generate exactly 6 scenes. Respond ONLY with a valid JSON array, no markdown, no backticks. Each object: {"title":"5-7 word cinematic title","description":"18-25 word vivid scene description","palette":0-6,"animation":"fadeSlide|zoom|glitch|typewriter|particles|wave","mood":"epic|calm|dark|bright|mysterious|dreamy"}`,
+          messages: [{ role: 'user', content: prompt }]
+        })
+      });
+      const raw = await res.json();
+      const txt = raw.content.map(b => b.text||'').join('').replace(/```json|```/g,'').trim();
+      data = { scenes: JSON.parse(txt) };
+    }
+
+    if (data.error) throw new Error(data.error);
+    scenes = data.scenes;
+    buildStage();
+    document.getElementById('stageSection').classList.add('visible');
+    document.getElementById('stageSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showScene(0);
+    if (autoplay) startAuto();
+  } catch(e) {
+    showToast('Error: ' + e.message);
+  } finally {
+    stopLoading();
+    btn.disabled = false;
+  }
+}
+
+function buildStage() {
+  clearInterval(autoTimer);
+  currentScene = -1;
+  const stage = document.getElementById('stage');
+  stage.innerHTML = '';
+  const dots = document.getElementById('sceneDots');
+  dots.innerHTML = '';
+  const strip = document.getElementById('sceneStrip');
+  strip.innerHTML = '';
+
+  scenes.forEach((s, i) => {
+    const pal = PALETTES[s.palette % PALETTES.length];
+    const anim = s.animation || 'fadeSlide';
+    const mood = s.mood || 'epic';
+    const moodColor = MOOD_COLORS[mood] || '#a29bfe';
+
+    const slide = document.createElement('div');
+    slide.className = `scene-slide anim-${anim} mood-${mood}`;
+    slide.id = `scene-${i}`;
+
+    // Background effect div
+    const bgEffect = document.createElement('div');
+    bgEffect.className = 'bg-effect';
+    slide.appendChild(bgEffect);
+
+    // Particles canvas
+    if (anim === 'particles') {
+      const canvas = document.createElement('canvas');
+      canvas.className = 'particles-canvas';
+      canvas.id = `pcanvas-${i}`;
+      slide.appendChild(canvas);
+    }
+
+    // Wave bars
+    if (anim === 'wave') {
+      const waveBars = document.createElement('div');
+      waveBars.className = 'wave-bars';
+      for (let b = 0; b < 30; b++) {
+        const bar = document.createElement('div');
+        bar.className = 'wave-bar';
+        const h = 15 + Math.random() * 55;
+        bar.style.cssText = `height:${h}px;background:${pal.title};opacity:${0.2+Math.random()*0.4};animation-duration:${0.5+Math.random()*1.5}s;animation-delay:${Math.random()*1}s`;
+        waveBars.appendChild(bar);
+      }
+      slide.appendChild(waveBars);
+    }
+
+    // Content
+    const content = document.createElement('div');
+    content.className = 'scene-content';
+    content.innerHTML = `
+      <div class="scene-badge" style="color:${moodColor};background:${pal.badge};border-color:${pal.badgeBorder}">${mood.toUpperCase()} · SCENE ${i+1}</div>
+      <div class="scene-title" id="stitle-${i}" style="color:${pal.title}">${anim==='typewriter' ? '' : s.title}</div>
+      <div class="scene-desc" style="color:${pal.desc}">${s.description}</div>
+    `;
+    slide.appendChild(content);
+
+    const num = document.createElement('div');
+    num.className = 'scene-num';
+    num.style.color = pal.desc;
+    num.textContent = `${String(i+1).padStart(2,'0')} / ${String(scenes.length).padStart(2,'0')}`;
+    slide.appendChild(num);
+
+    slide.style.background = pal.bg;
+    stage.appendChild(slide);
+
+    // Dot
+    const dot = document.createElement('button');
+    dot.className = 'dot';
+    dot.onclick = () => { clearInterval(autoTimer); showScene(i); if(autoplay) startAuto(); };
+    dots.appendChild(dot);
+
+    // Strip card
+    const card = document.createElement('div');
+    card.className = 'strip-card';
+    card.id = `strip-${i}`;
+    card.style.background = pal.bg;
+    card.style.color = pal.title;
+    card.onclick = () => { clearInterval(autoTimer); showScene(i); if(autoplay) startAuto(); };
+    card.innerHTML = `<span class="strip-num">${i+1}</span>${s.title}`;
+    strip.appendChild(card);
+  });
+
+  document.getElementById('prevBtn').disabled = false;
+  document.getElementById('nextBtn').disabled = false;
+}
+
+function typewriterEffect(el, text, speed=45) {
+  el.innerHTML = '';
+  let i = 0;
+  const cursor = document.createElement('span');
+  cursor.className = 'cursor-blink';
+  cursor.textContent = '|';
+  el.appendChild(cursor);
+  const iv = setInterval(() => {
+    el.insertBefore(document.createTextNode(text[i]), cursor);
+    i++;
+    if (i >= text.length) { clearInterval(iv); setTimeout(() => cursor.remove(), 800); }
+  }, speed);
+}
+
+function initParticles(idx) {
+  const canvas = document.getElementById(`pcanvas-${idx}`);
+  if (!canvas) return;
+  const stage = document.getElementById('stage');
+  canvas.width = stage.offsetWidth;
+  canvas.height = stage.offsetHeight;
+  const ctx = canvas.getContext('2d');
+  const pal = PALETTES[scenes[idx].palette % PALETTES.length];
+  const particles = Array.from({length: 60}, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: 1 + Math.random() * 3,
+    vx: (Math.random() - 0.5) * 0.8,
+    vy: -0.3 - Math.random() * 1.2,
+    alpha: 0.3 + Math.random() * 0.7,
+  }));
+  let animId;
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fillStyle = pal.title + Math.round(p.alpha*255).toString(16).padStart(2,'0');
+      ctx.fill();
+      p.x += p.vx; p.y += p.vy; p.alpha -= 0.004;
+      if (p.y < 0 || p.alpha <= 0) {
+        p.y = canvas.height; p.x = Math.random()*canvas.width;
+        p.alpha = 0.4 + Math.random()*0.6; p.vy = -0.3 - Math.random()*1.2;
+      }
+    });
+    animId = requestAnimationFrame(draw);
+  }
+  canvas._animId = animId;
+  draw();
+}
+
+function showScene(idx) {
+  if (!scenes.length) return;
+  const s = scenes[idx];
+
+  document.querySelectorAll('.scene-slide').forEach((el,i) => el.classList.toggle('active', i===idx));
+  document.querySelectorAll('.dot').forEach((d,i) => d.classList.toggle('active', i===idx));
+  document.querySelectorAll('.strip-card').forEach((c,i) => c.classList.toggle('active', i===idx));
+
+  if (s.animation === 'typewriter') {
+    const el = document.getElementById(`stitle-${idx}`);
+    if (el) setTimeout(() => typewriterEffect(el, s.title), 300);
+  }
+  if (s.animation === 'particles') {
+    setTimeout(() => initParticles(idx), 100);
+  }
+
+  currentScene = idx;
+  const pct = ((idx+1)/scenes.length)*100;
+  document.getElementById('progressFill').style.width = pct+'%';
+  document.getElementById('sceneInfo').textContent = `Scene ${idx+1} of ${scenes.length} · ${s.mood}`;
+
+  // Scroll strip card into view
+  const card = document.getElementById(`strip-${idx}`);
+  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+}
+
+function nextScene() {
+  const next = currentScene < scenes.length-1 ? currentScene+1 : 0;
+  showScene(next);
+}
+function prevScene() {
+  const prev = currentScene > 0 ? currentScene-1 : scenes.length-1;
+  showScene(prev);
+}
+
+function startAuto() {
+  clearInterval(autoTimer);
+  autoTimer = setInterval(nextScene, SCENE_DURATION);
+}
+
+function toggleAuto() {
+  autoplay = !autoplay;
+  document.getElementById('autoToggle').classList.toggle('on', autoplay);
+  if (autoplay) startAuto();
+  else clearInterval(autoTimer);
+}
+
+function replayVideo() {
+  clearInterval(autoTimer);
+  showScene(0);
+  if (autoplay) startAuto();
+}
+
+// Keyboard navigation
+document.addEventListener('keydown', e => {
+  if (!scenes.length) return;
+  if (e.key === 'ArrowRight') { clearInterval(autoTimer); nextScene(); if(autoplay) startAuto(); }
+  if (e.key === 'ArrowLeft')  { clearInterval(autoTimer); prevScene(); if(autoplay) startAuto(); }
+  if (e.key === ' ') { e.preventDefault(); toggleAuto(); }
+});
+</script>
+</body>
+</html>
